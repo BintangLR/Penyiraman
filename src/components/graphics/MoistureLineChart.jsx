@@ -5,7 +5,7 @@ import { MOISTURE_HISTORY, AVG_MOISTURE, DAYS_7, ZONE_COLORS } from '../../data/
  * Line chart SVG kelembapan – 9 zona + rata-rata.
  * Fitur: hover tooltip, legend, gridlines, animasi ringan.
  */
-export function MoistureLineChart({ activeZones = 'all', data = [] }) {
+export function MoistureLineChart({ activeZones = 'all' }) {
   const [tooltip, setTooltip] = React.useState(null);
   const [hoverDay, setHoverDay] = React.useState(null);
 
@@ -21,16 +21,9 @@ export function MoistureLineChart({ activeZones = 'all', data = [] }) {
   const yOf = v => pad.t + ((100 - v) / 100) * innerH;
 
   // Filter series berdasarkan activeZones
-  const liveSeries = data
-    .filter(zone => Array.isArray(zone.moistureHistory) && zone.moistureHistory.length > 1)
-    .map(zone => ({ zoneId: zone.id, label: zone.name || `Zona ${zone.id}`, data: zone.moistureHistory.map(Number) }));
-  const sourceSeries = liveSeries.length ? liveSeries : MOISTURE_HISTORY;
   const series = activeZones === 'all'
-    ? sourceSeries
-    : sourceSeries.filter(z => String(z.zoneId) === String(activeZones));
-  const averageSeries = sourceSeries.length
-    ? DAYS_7.map((_, day) => Math.round(sourceSeries.reduce((sum, zone) => sum + Number(zone.data[day] || 0), 0) / sourceSeries.length))
-    : AVG_MOISTURE;
+    ? MOISTURE_HISTORY
+    : MOISTURE_HISTORY.filter(z => String(z.zoneId) === String(activeZones));
 
   // Build smooth polyline points
   function pts(data) {
@@ -51,7 +44,7 @@ export function MoistureLineChart({ activeZones = 'all', data = [] }) {
       y: e.clientY - rect.top,
       day: days[dayIdx],
       values: series.map((z, i) => ({ label: z.label, val: z.data[dayIdx], color: ZONE_COLORS[z.zoneId - 1] })),
-      avg: averageSeries[dayIdx],
+      avg: AVG_MOISTURE[dayIdx],
     });
   }
 
@@ -130,7 +123,7 @@ export function MoistureLineChart({ activeZones = 'all', data = [] }) {
         {/* Average line */}
         {activeZones === 'all' && (
           <polyline
-            points={pts(averageSeries)}
+            points={pts(AVG_MOISTURE)}
             fill="none"
             stroke="#64748b"
             strokeWidth="2"
@@ -183,12 +176,8 @@ export function MoistureLineChart({ activeZones = 'all', data = [] }) {
 /**
  * Legend bawah chart kelembapan
  */
-export function MoistureLegend({ activeZones, data = [] }) {
-  const liveSeries = data
-    .filter(zone => Array.isArray(zone.moistureHistory) && zone.moistureHistory.length > 1)
-    .map(zone => ({ zoneId: zone.id, label: zone.name || `Zona ${zone.id}` }));
-  const sourceSeries = liveSeries.length ? liveSeries : MOISTURE_HISTORY;
-  const show = activeZones === 'all' ? sourceSeries : sourceSeries.filter(z => String(z.zoneId) === String(activeZones));
+export function MoistureLegend({ activeZones }) {
+  const show = activeZones === 'all' ? MOISTURE_HISTORY : MOISTURE_HISTORY.filter(z => String(z.zoneId) === String(activeZones));
   return (
     <div className="graph-legend">
       {show.map(z => (

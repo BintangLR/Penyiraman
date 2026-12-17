@@ -5,7 +5,7 @@ import { Droplets, CheckCircle, Circle, Play, Square, CalendarDays } from 'lucid
 /**
  * Card rekomendasi penyiraman.
  */
-export function WateringRecommendation({ zone, onWater, onSchedule, irrigating, setIrrigating, saving = false }) {
+export function WateringRecommendation({ zone, onWater, onSchedule, irrigating, setIrrigating }) {
   const rec = getWateringRecommendation(zone);
 
   const urgencyConfig = {
@@ -50,12 +50,12 @@ export function WateringRecommendation({ zone, onWater, onSchedule, irrigating, 
           id={`btn-water-now-${zone.id}`}
           className={`primary-btn${irrigating ? ' stop' : ''}`}
           style={{ flex: 1, gap: 8 }}
-          onClick={onWater || (() => setIrrigating(v => !v))}
-          disabled={saving || (zone.status === 'Basah' && !irrigating)}
+          onClick={() => setIrrigating(v => !v)}
+          disabled={zone.status === 'Basah' && !irrigating}
         >
           {irrigating
-            ? <><Square size={14} strokeWidth={2} />{saving ? 'Menyimpan...' : 'Hentikan Penyiraman'}</>
-            : <><Play size={14} strokeWidth={2} />{saving ? 'Menyimpan...' : 'Siram Sekarang'}</>
+            ? <><Square size={14} strokeWidth={2} />Hentikan Penyiraman</>
+            : <><Play size={14} strokeWidth={2} />Siram Sekarang</>
           }
         </button>
         <button

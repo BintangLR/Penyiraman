@@ -5,12 +5,12 @@ import { CalendarDays, Droplets, Clock, Sprout, TrendingUp, TrendingDown } from 
 export function ScheduleSummary({ schedules }) {
   const total        = schedules.length;
   const active       = schedules.filter(s => s.active).length;
-  const totalDuration = schedules.filter(s => s.active).reduce((a, s) => a + Number(s.duration || 0), 0);
-  const totalWater    = schedules.filter(s => s.active).reduce((a, s) => a + Number(s.estimatedWater || 0), 0);
+  const totalDuration = schedules.filter(s => s.active).reduce((a, s) => a + s.duration, 0);
+  const totalWater    = schedules.filter(s => s.active).reduce((a, s) => a + s.estimatedWater, 0);
 
   const cards = [
     { icon: CalendarDays, value: active,               label: 'Jadwal Aktif',          sub: `dari ${total} zona` },
-    { icon: Droplets,     value: `${totalWater.toLocaleString('id-ID')} L`,    label: 'Estimasi Air per Hari',  sub: 'dari semua jadwal', change: 'Aktual', up: true },
+    { icon: Droplets,     value: `${totalWater} L`,    label: 'Estimasi Air per Hari',  sub: 'dari semua jadwal', change: '+12%', up: true },
     { icon: Clock,        value: `${totalDuration} mnt`, label: 'Total Durasi per Hari', sub: 'dari semua jadwal' },
     { icon: Sprout,       value: total,                label: 'Zona Terjadwal',         sub: `dari ${total} zona` },
   ];

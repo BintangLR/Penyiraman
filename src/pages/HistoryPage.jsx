@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApi } from '../services/api';
+import { HISTORY_DATA } from '../data/historyData';
 import { HistorySummary } from '../components/history/HistorySummary';
 import { HistoryFilter } from '../components/history/HistoryFilter';
 import { HistoryTable } from '../components/history/HistoryTable';
@@ -17,7 +17,6 @@ const DEFAULT_FILTERS = {
  * Menampilkan ringkasan, filter, tabel data, modal detail, dan pagination.
  */
 export function HistoryPage() {
-  const { data: history = [], loading, error } = useApi('/history', []);
   // Filter state
   const [pendingFilters, setPendingFilters] = React.useState(DEFAULT_FILTERS);
   const [appliedFilters, setAppliedFilters] = React.useState(DEFAULT_FILTERS);
@@ -34,13 +33,13 @@ export function HistoryPage() {
 
   // ── Filter logic ─────────────────────────────────────────────────────────
   const filtered = React.useMemo(() => {
-    return history.filter(row => {
+    return HISTORY_DATA.filter(row => {
       if (appliedFilters.zone !== 'Semua Zona' && row.zoneName !== appliedFilters.zone) return false;
       if (appliedFilters.plant !== 'Semua Tanaman' && row.plant !== appliedFilters.plant) return false;
       if (appliedFilters.status !== 'Semua Status' && row.status !== appliedFilters.status) return false;
       return true;
     });
-  }, [history, appliedFilters]);
+  }, [appliedFilters]);
 
   const totalItems = filtered.length;
 
@@ -81,8 +80,6 @@ export function HistoryPage() {
 
   return (
     <section className="content">
-      {loading && <div className="empty-state">Memuat riwayat dari database...</div>}
-      {error && <div className="empty-state">Database belum terhubung: {error}</div>}
       {/* ── Header ────────────────────────────────────────────────────── */}
       <div style={{ marginBottom: 20 }}>
         <div className="eyebrow">MONITORING IRIGASI</div>
@@ -93,7 +90,7 @@ export function HistoryPage() {
       </div>
 
       {/* ── Summary cards ─────────────────────────────────────────────── */}
-      <HistorySummary history={history} />
+      <HistorySummary />
 
       {/* ── Filter bar ────────────────────────────────────────────────── */}
       <div className="graph-card" style={{ marginBottom: 16, padding: '16px 20px' }}>

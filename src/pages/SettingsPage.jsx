@@ -6,8 +6,6 @@ import { NotificationSettings } from '../components/settings/NotificationSetting
 import { DataSettings } from '../components/settings/DataSettings';
 import { AccountSettings, ZoneSettings, SensorSettings, UserSettings } from '../components/settings/AccountSettings';
 import { ConfirmDialog } from '../components/schedule/ConfirmDialog';
-import { useApi, api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
 
 // Default state (strukturnya siap untuk Firebase)
 const DEFAULT_ACCOUNT = {
@@ -35,9 +33,7 @@ const TABS = [
 /**
  * Halaman Pengaturan — layout 3-kolom seperti reference image dengan tab navigasi.
  */
-export function SettingsPage({ onNavigate }) {
-  const { currentUser, updateUser } = useAuth();
-  const { data: savedSettings, loading, error } = useApi('/settings', null);
+export function SettingsPage() {
   const [activeTab, setActiveTab] = React.useState('umum');
 
   // State tiap section
@@ -54,61 +50,14 @@ export function SettingsPage({ onNavigate }) {
   // Confirm reset dialog
   const [resetOpen, setResetOpen] = React.useState(false);
   const [exportDone, setExportDone] = React.useState(false);
-  const settingsRef = React.useRef({ account: DEFAULT_ACCOUNT, system: DEFAULT_SYSTEM, watering: DEFAULT_WATERING, notifs: DEFAULT_NOTIFS });
-  const saveTimerRef = React.useRef(null);
-
-  React.useEffect(() => {
-    if (!savedSettings) return;
-    const next = {
-      account: savedSettings.account || DEFAULT_ACCOUNT,
-      system: savedSettings.system || DEFAULT_SYSTEM,
-      watering: savedSettings.watering || DEFAULT_WATERING,
-      notifs: savedSettings.notifs || DEFAULT_NOTIFS,
-    };
-    settingsRef.current = next;
-    setAccount(next.account);
-    setSystem(next.system);
-    setWatering(next.watering);
-    setNotifs(next.notifs);
-  }, [savedSettings]);
-
-  React.useEffect(() => () => clearTimeout(saveTimerRef.current), []);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
-  function persistSettings(next) {
-    settingsRef.current = next;
-    clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      api.put('/settings', next).catch(error => console.error('Gagal menyimpan pengaturan:', error));
-    }, 400);
-  }
-
-  function updateSetting(section, key, val) {
-    const next = {
-      ...settingsRef.current,
-      [section]: { ...settingsRef.current[section], [key]: val },
-    };
-    if (section === 'account') setAccount(next.account);
-    if (section === 'system') setSystem(next.system);
-    if (section === 'watering') setWatering(next.watering);
-    if (section === 'notifs') setNotifs(next.notifs);
-    persistSettings(next);
-  }
-
-  function handleAccountChange(key, val) {
-    updateSetting('account', key, val);
-    if (currentUser?.id && ['name', 'email', 'password'].includes(key)) {
-      api.put(`/users/${currentUser.id}`, { [key]: val }).then(user => {
-        if (user) updateUser(user);
-      }).catch(error => console.error('Gagal menyimpan akun:', error));
-    }
-  }
-  function handleSystemChange(key, val)  { updateSetting('system', key, val); }
-  function handleWateringChange(key, val){ updateSetting('watering', key, val); }
-  function handleNotifChange(key, val)   { updateSetting('notifs', key, val); }
+  function handleAccountChange(key, val) { setAccount(a => ({ ...a, [key]: val })); }
+  function handleSystemChange(key, val)  { setSystem(s => ({ ...s, [key]: val })); }
+  function handleWateringChange(key, val){ setWatering(w => ({ ...w, [key]: val })); }
+  function handleNotifChange(key, val)   { setNotifs(n => ({ ...n, [key]: val })); }
 
   function flashSave(setter) {
-    persistSettings(settingsRef.current);
     setter(true);
     setTimeout(() => setter(false), 2000);
   }
@@ -116,55 +65,29 @@ export function SettingsPage({ onNavigate }) {
   function handleDataAction(key) {
     if (key === 'reset') { setResetOpen(true); return; }
     if (key === 'export') {
-      api.get('/zones').then(zones => {
-        const headers = ['ID', 'Zona', 'Tanaman', 'Luas', 'Kelembapan', 'Status'];
-        const rows = zones.map(z => [z.id, z.name, z.plant, z.area, z.moisture, z.status]);
-        const csv = [headers, ...rows].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = 'data_irigasi.csv'; a.click();
-        URL.revokeObjectURL(url);
-        setExportDone(true); setTimeout(() => setExportDone(false), 2500);
-      }).catch(err => console.error('Gagal export data:', err));
+      // Buat CSV dummy dan download
+      const csv = 'Zona,Tanaman,Kelembapan,Status\n'
+        + 'Zona 1,Kopi,62,Normal\nZona 2,Cabai,55,Normal\nZona 3,Tomat,58,Normal';
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'data_irigasi.csv'; a.click();
+      URL.revokeObjectURL(url);
+      setExportDone(true); setTimeout(() => setExportDone(false), 2500);
       return;
     }
     if (key === 'import') {
+      // Trigger file input
       const inp = document.createElement('input');
       inp.type = 'file'; inp.accept = '.csv,.json';
-      inp.onchange = async event => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-        try {
-          const text = await file.text();
-          const imported = file.name.toLowerCase().endsWith('.json')
-            ? JSON.parse(text)
-            : text.trim().split(/\r?\n/).slice(1).map(line => {
-                const [id, name, plant, area, moisture, status] = line.split(',').map(value => value.replace(/^"|"$/g, ''));
-                return { id: Number(id), name, plant, area, moisture: Number(moisture), status };
-              });
-          const rows = Array.isArray(imported) ? imported : imported.zones;
-          await Promise.all(rows.filter(row => row.id).map(row => api.put(`/zone/${row.id}`, row)));
-          setExportDone(true); setTimeout(() => setExportDone(false), 2500);
-        } catch (err) { console.error('Gagal import data:', err); }
-      };
       inp.click();
     }
   }
 
   function handleReset() {
-    const next = {
-      account: DEFAULT_ACCOUNT,
-      system: DEFAULT_SYSTEM,
-      watering: DEFAULT_WATERING,
-      notifs: DEFAULT_NOTIFS,
-    };
-    settingsRef.current = next;
-    setAccount(next.account);
-    setSystem(next.system);
-    setWatering(next.watering);
-    setNotifs(next.notifs);
-    clearTimeout(saveTimerRef.current);
-    api.put('/settings', next);
+    setAccount(DEFAULT_ACCOUNT);
+    setSystem(DEFAULT_SYSTEM);
+    setWatering(DEFAULT_WATERING);
+    setNotifs(DEFAULT_NOTIFS);
     setResetOpen(false);
   }
 
@@ -172,12 +95,12 @@ export function SettingsPage({ onNavigate }) {
   function renderTabContent() {
     if (activeTab === 'zona') return (
       <div className="set-single-col">
-        <ZoneSettings onOpen={() => onNavigate ? onNavigate('Zona') : setActiveTab('zona')} />
+        <ZoneSettings />
       </div>
     );
     if (activeTab === 'sensor') return (
       <div className="set-single-col">
-        <SensorSettings onOpen={() => setActiveTab('sensor')} />
+        <SensorSettings />
       </div>
     );
     if (activeTab === 'notif') return (
@@ -195,7 +118,7 @@ export function SettingsPage({ onNavigate }) {
       <div className="set-single-col">
         <AccountSettings account={account} onChange={handleAccountChange}
           onSave={() => flashSave(setSavedAcc)} saved={savedAcc} />
-        <UserSettings onOpen={() => setActiveTab('pengguna')} />
+        <UserSettings />
       </div>
     );
 
@@ -205,15 +128,15 @@ export function SettingsPage({ onNavigate }) {
         {/* Col 1 */}
         <div className="set-col">
           <AppInformation />
-          <ZoneSettings onOpen={() => onNavigate ? onNavigate('Zona') : setActiveTab('zona')} />
-          <UserSettings onOpen={() => setActiveTab('pengguna')} />
+          <ZoneSettings />
+          <UserSettings />
         </div>
 
         {/* Col 2 */}
         <div className="set-col">
           <SystemSettings settings={system} onChange={handleSystemChange}
             onSave={() => flashSave(setSavedSys)} saved={savedSys} />
-          <SensorSettings onOpen={() => setActiveTab('sensor')} />
+          <SensorSettings />
           <DataSettings onAction={handleDataAction} />
         </div>
 
@@ -229,8 +152,6 @@ export function SettingsPage({ onNavigate }) {
 
   return (
     <section className="content">
-      {loading && <div className="empty-state">Memuat pengaturan dari database...</div>}
-      {error && <div className="empty-state">Database belum terhubung: {error}</div>}
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div style={{ marginBottom: 16 }}>
         <div className="eyebrow">KONFIGURASI SISTEM</div>

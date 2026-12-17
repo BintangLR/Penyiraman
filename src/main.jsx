@@ -10,7 +10,7 @@ import { HistoryPage }     from './pages/HistoryPage';
 import { SchedulePage }    from './pages/SchedulePage';
 import { SettingsPage }    from './pages/SettingsPage';
 import { NotificationPage }from './pages/NotificationPage';
-import { useApi, api } from './services/api';
+import { NOTIFICATION_DATA } from './data/notificationData';
 
 // Auth
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -28,6 +28,19 @@ import {
   AlertTriangle, CheckCircle, Waves, Menu, X,
   Play, Square, Sun, Home,
 } from 'lucide-react';
+
+// ── Dummy data ─────────────────────────────────────────────────────
+const zones = [
+  { id: 1, name: 'Kopi',    moisture: 38, state: 'Kering' },
+  { id: 2, name: 'Cabai',   moisture: 62, state: 'Normal' },
+  { id: 3, name: 'Tomat',   moisture: 35, state: 'Kering' },
+  { id: 4, name: 'Sawi',    moisture: 58, state: 'Normal' },
+  { id: 5, name: 'Selada',  moisture: 66, state: 'Normal' },
+  { id: 6, name: 'Jagung',  moisture: 72, state: 'Basah'  },
+  { id: 7, name: 'Kubis',   moisture: 55, state: 'Normal' },
+  { id: 8, name: 'Wortel',  moisture: 49, state: 'Normal' },
+  { id: 9, name: 'Kentang', moisture: 61, state: 'Normal' },
+];
 
 // ── Nav items ──────────────────────────────────────────────────────
 const navItems = [
@@ -51,20 +64,16 @@ const bottomNavItems = [
 // ── App root ───────────────────────────────────────────────────────
 function App() {
   const { isAuthenticated, authView, enterApp, logout } = useAuth();
-  const { data: dashboard = { zones: [] }, loading: dashboardLoading } = useApi('/dashboard', { zones: [] });
-  const { data: notifications = [] } = useApi('/notifications', []);
-  const zones = dashboard.zones || [];
 
   const [activeNav,   setActiveNav]   = React.useState('Dashboard');
   const [selectedZone, setSelectedZone] = React.useState('Zona 1 – Kopi');
   const [irrigating,  setIrrigating]  = React.useState(false);
-  const [irrigationRunId, setIrrigationRunId] = React.useState(null);
-  const [irrigationSaving, setIrrigationSaving] = React.useState(false);
   const [mobileMenu,  setMobileMenu]  = React.useState(false);
-  const [unreadCount, setUnreadCount] = React.useState(0);
+  const [unreadCount, setUnreadCount] = React.useState(
+    () => NOTIFICATION_DATA.filter(n => !n.read).length
+  );
   const [showLogoutModal, setShowLogoutModal] = React.useState(false);
   const [zoneRoute, setZoneRoute] = React.useState(null);
-  React.useEffect(() => setUnreadCount(notifications.filter(n => !n.read).length), [notifications]);
 
   function navigateTo(page) {
     setActiveNav(page);
@@ -78,28 +87,6 @@ function App() {
   }
 
   function backToZoneList() { setZoneRoute(null); }
-
-  async function handleIrrigationToggle() {
-    const zoneId = Number(String(selectedZone).match(/\d+/)?.[0] || 1);
-    setIrrigationSaving(true);
-    try {
-      if (!irrigating) {
-        const result = await api.post('/irrigation/start', { zoneId });
-        setIrrigationRunId(result.id);
-        setIrrigating(true);
-      } else if (irrigationRunId) {
-        await api.put(`/irrigation/${irrigationRunId}/stop`, {});
-        setIrrigationRunId(null);
-        setIrrigating(false);
-      } else {
-        setIrrigating(false);
-      }
-    } catch (error) {
-      window.alert(error.message || 'Kontrol penyiraman gagal disimpan ke database.');
-    } finally {
-      setIrrigationSaving(false);
-    }
-  }
 
   // ── Auth gate ──────────────────────────────────────────────────
   if (!isAuthenticated) {
@@ -224,12 +211,10 @@ function App() {
         {activeNav === 'Dashboard' && (
           <DashboardPage
             zones={zones}
-            loading={dashboardLoading}
             selectedZone={selectedZone}
             setSelectedZone={setSelectedZone}
             irrigating={irrigating}
-            onIrrigationToggle={handleIrrigationToggle}
-            irrigationSaving={irrigationSaving}
+            setIrrigating={setIrrigating}
             onGoToZona={() => navigateTo('Zona')}
           />
         )}
@@ -239,7 +224,7 @@ function App() {
         )}
 
         {activeNav === 'Zona' && zoneRoute !== null && (
-          <ZoneDetailPage zoneId={zoneRoute} onBack={backToZoneList} onNavigate={navigateTo} />
+          <ZoneDetailPage zoneId={zoneRoute} onBack={backToZoneList} />
         )}
 
         {activeNav === 'Grafik' && (
@@ -257,7 +242,7 @@ function App() {
             onMarkAllRead={() => setUnreadCount(0)}
           />
         )}
-        {activeNav === 'Pengaturan' && <SettingsPage onNavigate={navigateTo} />}
+        {activeNav === 'Pengaturan' && <SettingsPage />}
 
         {/* Bottom navigation (mobile) */}
         <nav className="bottom-nav" aria-label="Navigasi utama">
@@ -280,8 +265,7 @@ function App() {
 }
 
 // ── Dashboard Page ─────────────────────────────────────────────────
-function DashboardPage({ zones, loading, selectedZone, setSelectedZone, irrigating, onIrrigationToggle, irrigationSaving, onGoToZona }) {
-  if (loading) return <section className="content"><div className="empty-state">Memuat dashboard dari database...</div></section>;
+function DashboardPage({ zones, selectedZone, setSelectedZone, irrigating, setIrrigating, onGoToZona }) {
   return (
     <section className="content">
       {/* Page heading */}
@@ -305,33 +289,33 @@ function DashboardPage({ zones, loading, selectedZone, setSelectedZone, irrigati
         <StatCard
           icon={<Map size={20} strokeWidth={1.8} />}
           label="Total Zona"
-          value={zones.length}
+          value="9"
           meta="Zona aktif"
         />
         <StatCard
           icon={<Cpu size={20} strokeWidth={1.8} />}
           label="Total Sensor"
-          value={zones.reduce((total, zone) => total + (zone.sensors?.length || 0), 0)}
+          value="27"
           meta="Sensor terhubung"
         />
         <StatCard
           icon={<AlertTriangle size={20} strokeWidth={1.8} />}
           label="Zona Kering"
-          value={zones.filter(z => (z.status || z.state) === 'Kering').length}
+          value="2"
           meta="Perlu perhatian"
           tone="danger"
         />
         <StatCard
           icon={<CheckCircle size={20} strokeWidth={1.8} />}
           label="Zona Normal"
-          value={zones.filter(z => (z.status || z.state) === 'Normal').length}
+          value="5"
           meta="Kondisi stabil"
           tone="success"
         />
         <StatCard
           icon={<Waves size={20} strokeWidth={1.8} />}
           label="Zona Basah"
-          value={zones.filter(z => (z.status || z.state) === 'Basah').length}
+          value="2"
           meta="Terpantau"
           tone="blue"
         />
@@ -352,12 +336,12 @@ function DashboardPage({ zones, loading, selectedZone, setSelectedZone, irrigati
             {zones.map((zone, i) => (
               <div
                 key={zone.id}
-                className={`field-cell ${(zone.state || zone.status || '').toLowerCase()}`}
+                className={`field-cell ${zone.state.toLowerCase()}`}
                 style={{ '--i': i }}
-                title={`Zona ${zone.id} – ${zone.name || zone.plant}: ${zone.moisture}% (${zone.state || zone.status})`}
+                title={`Zona ${zone.id} – ${zone.name}: ${zone.moisture}% (${zone.state})`}
               >
                 <span>Z{zone.id}</span>
-                <small>{zone.name || zone.plant}</small>
+                <small>{zone.name}</small>
               </div>
             ))}
           </div>
@@ -387,7 +371,7 @@ function DashboardPage({ zones, loading, selectedZone, setSelectedZone, irrigati
             onChange={(e) => setSelectedZone(e.target.value)}
           >
             {zones.map((z) => (
-              <option key={z.id}>Zona {z.id} – {z.name || z.plant}</option>
+              <option key={z.id}>Zona {z.id} – {z.name}</option>
             ))}
           </select>
 
@@ -404,8 +388,7 @@ function DashboardPage({ zones, loading, selectedZone, setSelectedZone, irrigati
 
           <button
             className={`primary-btn ${irrigating ? 'stop' : ''}`}
-            onClick={onIrrigationToggle}
-            disabled={irrigationSaving}
+            onClick={() => setIrrigating(v => !v)}
           >
             {irrigating
               ? <><Square size={15} strokeWidth={2} />Hentikan Penyiraman</>
@@ -437,7 +420,7 @@ function DashboardPage({ zones, loading, selectedZone, setSelectedZone, irrigati
           <CardHeader title="Status Sistem" subtitle="Koneksi perangkat" />
           <div className="system-status-grid">
             <StatusItem icon={<Cpu size={16} strokeWidth={1.8} />}    title="ESP32"    value="Online" />
-            <StatusItem icon={<Wifi size={16} strokeWidth={1.8} />}   title="MySQL" value="Terhubung" />
+            <StatusItem icon={<Wifi size={16} strokeWidth={1.8} />}   title="Firebase" value="Terhubung" />
             <StatusItem icon={<Droplets size={16} strokeWidth={1.8} />} title="Sensor" value="27 / 27" />
             <StatusItem icon={<Settings size={16} strokeWidth={1.8} />} title="Valve"  value="Siaga" />
           </div>
@@ -449,8 +432,7 @@ function DashboardPage({ zones, loading, selectedZone, setSelectedZone, irrigati
       <div className="mobile-only-irrigation">
         <button
           className={`primary-btn ${irrigating ? 'stop' : ''}`}
-          onClick={onIrrigationToggle}
-          disabled={irrigationSaving}
+          onClick={() => setIrrigating(v => !v)}
         >
           {irrigating
             ? <><Square size={15} strokeWidth={2} />Hentikan Penyiraman</>
@@ -494,17 +476,16 @@ function CardHeader({ title, subtitle, action, onAction }) {
 }
 
 function ZoneRow({ zone }) {
-  const state = zone.state || zone.status || 'Normal';
   return (
     <div className="zone-row">
       <div className="zone-number">Z{zone.id}</div>
       <div className="zone-name">
-        <strong>{zone.name || zone.plant}</strong>
-        <small>{zone.sensors?.length || 0} sensor</small>
+        <strong>{zone.name}</strong>
+        <small>3 sensor</small>
       </div>
-      <div className={`zone-state ${state.toLowerCase()}`}>
+      <div className={`zone-state ${zone.state.toLowerCase()}`}>
         <strong>{zone.moisture}%</strong>
-        <small>{state}</small>
+        <small>{zone.state}</small>
       </div>
     </div>
   );

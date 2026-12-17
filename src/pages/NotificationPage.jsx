@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApi, api } from '../services/api';
+import { NOTIFICATION_DATA } from '../data/notificationData';
 import { NotificationSummary } from '../components/notifications/NotificationSummary';
 import { NotificationTabs } from '../components/notifications/NotificationTabs';
 import { NotificationItem } from '../components/notifications/NotificationItem';
@@ -64,7 +64,7 @@ function NotifPagination({ currentPage, totalItems, perPage, onPageChange, onPer
  * Halaman Notifikasi — dua kolom: list kiri + detail panel kanan.
  */
 export function NotificationPage({ onNavigate, unreadCount, onMarkAllRead }) {
-  const { data: items = [], setData: setItems, loading, error } = useApi('/notifications', []);
+  const [items, setItems]   = React.useState(NOTIFICATION_DATA);
   const [selected, setSelected] = React.useState(null);
 
   // Filters
@@ -109,14 +109,14 @@ export function NotificationPage({ onNavigate, unreadCount, onMarkAllRead }) {
   // ── Handlers ────────────────────────────────────────────────────────────────
   function handleSelect(item) {
     // Mark as read
-    api.put(`/notification/${item.id}`, { read: true }).then(updated => setItems(prev => prev.map(n => n.id === item.id ? updated : n)));
+    setItems(prev => prev.map(n => n.id === item.id ? { ...n, read: true } : n));
     const updated = { ...item, read: true };
     setSelected(updated);
     setMobileDetail(true);
   }
 
   function handleMarkAllRead() {
-    Promise.all(items.filter(n => !n.read).map(n => api.put(`/notification/${n.id}`, { read: true }))).then(() => setItems(prev => prev.map(n => ({ ...n, read: true }))));
+    setItems(prev => prev.map(n => ({ ...n, read: true })));
     if (selected) setSelected(s => s ? { ...s, read: true } : null);
     onMarkAllRead && onMarkAllRead();
   }
@@ -139,8 +139,6 @@ export function NotificationPage({ onNavigate, unreadCount, onMarkAllRead }) {
 
   return (
     <section className="content">
-      {loading && <div className="empty-state">Memuat notifikasi dari database...</div>}
-      {error && <div className="empty-state">Database belum terhubung: {error}</div>}
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="notif-page-header">
         <div>

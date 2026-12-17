@@ -1,16 +1,8 @@
 import React from 'react';
+import { SCHEDULED_HISTORY } from '../../data/scheduleData';
 
 /** Tabel riwayat penyiraman terjadwal di bagian bawah halaman */
-export function ScheduledHistory({ history = [], onViewAll }) {
-  const scheduled = history.filter(row => row.method === 'Otomatis').slice(0, 10).map(row => ({
-    id: row.id,
-    datetime: `${row.date} ${row.time}`,
-    zone: row.zoneName,
-    plant: row.plant,
-    duration: `${row.duration ?? 0} menit`,
-    volume: `${row.waterVolume ?? 0} Liter`,
-    status: row.status,
-  }));
+export function ScheduledHistory({ onViewAll }) {
   return (
     <div className="history-card" style={{ marginTop: 20 }}>
       <div className="history-header">
@@ -37,7 +29,7 @@ export function ScheduledHistory({ history = [], onViewAll }) {
             </tr>
           </thead>
           <tbody>
-            {scheduled.map(row => (
+            {SCHEDULED_HISTORY.map(row => (
               <tr key={row.id} className="history-row">
                 <td className="history-datetime">{row.datetime}</td>
                 <td><strong style={{ fontSize: 11 }}>{row.zone}</strong></td>

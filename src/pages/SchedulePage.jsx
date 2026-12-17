@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApi, api } from '../services/api';
+import { SCHEDULE_DATA } from '../data/scheduleData';
 import { ScheduleSummary } from '../components/schedule/ScheduleSummary';
 import { ScheduleTabs } from '../components/schedule/ScheduleTabs';
 import { ScheduleCard } from '../components/schedule/ScheduleCard';
@@ -15,8 +15,7 @@ let nextId = 10;
  * Halaman Jadwal Penyiraman — manajemen jadwal irigasi otomatis.
  */
 export function SchedulePage({ onNavigate }) {
-  const { data: schedules = [], setData: setSchedules, loading, error } = useApi('/schedules', []);
-  const { data: history = [] } = useApi('/history', []);
+  const [schedules, setSchedules] = React.useState(SCHEDULE_DATA);
   const [activeTab,  setActiveTab]  = React.useState('all');
   const [sortBy,     setSortBy]     = React.useState('zone-asc');
 
@@ -46,8 +45,7 @@ export function SchedulePage({ onNavigate }) {
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   function handleToggle(id) {
-    const current = schedules.find(s => s.id === id);
-    api.put(`/schedules/${id}`, { active: !current.active }).then(updated => setSchedules(prev => prev.map(s => s.id === id ? updated : s)));
+    setSchedules(prev => prev.map(s => s.id === id ? { ...s, active: !s.active } : s));
   }
 
   function handleEdit(schedule) {
@@ -62,16 +60,16 @@ export function SchedulePage({ onNavigate }) {
 
   function handleSave(data) {
     if (editTarget) {
-      api.put(`/schedules/${editTarget.id}`, data).then(updated => setSchedules(prev => prev.map(s => s.id === editTarget.id ? updated : s)));
+      setSchedules(prev => prev.map(s => s.id === editTarget.id ? { ...s, ...data } : s));
     } else {
-      api.post('/schedules', data).then(created => setSchedules(prev => [...prev, created]));
+      setSchedules(prev => [...prev, { id: nextId++, ...data }]);
     }
     setFormOpen(false);
     setEditTarget(null);
   }
 
   function handleDelete(id) {
-    api.delete(`/schedules/${id}`).then(() => setSchedules(prev => prev.filter(s => s.id !== id)));
+    setSchedules(prev => prev.filter(s => s.id !== id));
     setDeleteId(null);
   }
 
@@ -83,8 +81,6 @@ export function SchedulePage({ onNavigate }) {
 
   return (
     <section className="content">
-      {loading && <div className="empty-state">Memuat jadwal dari database...</div>}
-      {error && <div className="empty-state">Database belum terhubung: {error}</div>}
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div className="sched-page-header">
         <div>
@@ -141,13 +137,13 @@ export function SchedulePage({ onNavigate }) {
 
         {/* Right sidebar */}
         <div className="sched-right-col">
-          <WaterUsageCard history={history} />
+          <WaterUsageCard />
           <ScheduleSummaryCard schedules={schedules} />
         </div>
       </div>
 
       {/* ── Riwayat terjadwal ───────────────────────────────────────────── */}
-      <ScheduledHistory history={history} onViewAll={() => onNavigate && onNavigate('Riwayat')} />
+      <ScheduledHistory onViewAll={() => onNavigate && onNavigate('Riwayat')} />
 
       {/* ── Modals ─────────────────────────────────────────────────────── */}
       <ScheduleForm

@@ -8,51 +8,25 @@ import { ZoneStatistics } from '../components/graphics/ZoneStatistics';
 import { WateringHistoryTable } from '../components/graphics/WateringHistoryTable';
 import { GraphicsFilter } from '../components/graphics/GraphicsFilter';
 import { ZONES_SUMMARY, PERIOD_OPTIONS, DATA_TYPE_OPTIONS } from '../data/graphData';
-import { useApi } from '../services/api';
 import { Calendar, ChevronDown, Download, Check } from 'lucide-react';
+
+// Tab filter zona
+const ZONE_TABS = [
+  { key: 'all',    label: 'Semua Zona',  count: 9 },
+  { key: 'kering', label: 'Zona Kering', count: 2 },
+  { key: 'normal', label: 'Zona Normal', count: 5 },
+  { key: 'basah',  label: 'Zona Basah',  count: 2 },
+];
+
+const ZONE_SELECT_OPTIONS = [
+  { value: 'all', label: 'Semua Zona' },
+  ...ZONES_SUMMARY.map(z => ({ value: String(z.id), label: `${z.name} – ${z.plant}` })),
+];
 
 /**
  * Halaman Grafik Kelembapan — monitoring visual lengkap.
  */
 export function GraphicsPage({ onSelectZone, onNavigate }) {
-  const { data: graphics = {} } = useApi('/graphics', {});
-  const { data: history = [] } = useApi('/history', []);
-  const { data: liveZones = [] } = useApi('/zones', []);
-  const zones = liveZones.length ? liveZones : (graphics.ZONES_SUMMARY || ZONES_SUMMARY);
-  const zoneSelectOptions = [
-    { value: 'all', label: 'Semua Zona' },
-    ...zones.map(z => ({ value: String(z.id), label: `${z.name} – ${z.plant}` })),
-  ];
-  const totalWater = history.reduce((sum, row) => sum + Number(row.waterVolume || 0), 0);
-  const totalDuration = history.reduce((sum, row) => sum + Number(row.duration || 0), 0);
-  const averageMoisture = zones.length
-    ? Math.round(zones.reduce((sum, zone) => sum + Number(zone.moisture || 0), 0) / zones.length)
-    : 0;
-  const kpiData = history.length ? [
-    { id: 'humidity', icon: '💧', label: 'Rata-rata Kelembapan', value: `${averageMoisture}%`, change: 'Aktual', up: true, sub: 'Dari zona database' },
-    { id: 'watering', icon: '🚿', label: 'Total Penyiraman', value: `${history.length} kali`, change: 'Aktual', up: true, sub: 'Dari riwayat database' },
-    { id: 'water', icon: '🪣', label: 'Total Air Digunakan', value: `${totalWater.toLocaleString('id-ID')} Liter`, change: 'Aktual', up: true, sub: 'Dari riwayat database' },
-    { id: 'duration', icon: '⏱', label: 'Durasi Penyiraman', value: `${totalDuration.toLocaleString('id-ID')} menit`, change: 'Aktual', up: true, sub: 'Dari riwayat database' },
-  ] : (graphics.KPI_DATA || []);
-  const distributionData = zones.length ? ['Kering', 'Normal', 'Basah'].map((status, index) => {
-    const count = zones.filter(zone => (zone.status || zone.state) === status).length;
-    return { label: `Zona ${status}`, count, pct: Math.round((count / zones.length) * 100), color: ['#e55353', '#10a67a', '#2878d6'][index] };
-  }) : (graphics.DISTRIBUTION_DATA || []);
-  const zoneTabs = [
-    { key: 'all', label: 'Semua Zona', count: zones.length },
-    { key: 'kering', label: 'Zona Kering', count: zones.filter(z => (z.status || z.state) === 'Kering').length },
-    { key: 'normal', label: 'Zona Normal', count: zones.filter(z => (z.status || z.state) === 'Normal').length },
-    { key: 'basah', label: 'Zona Basah', count: zones.filter(z => (z.status || z.state) === 'Basah').length },
-  ];
-  const wateringHistory = history.slice(0, 7).map(row => ({
-    datetime: `${row.date} ${row.time}`,
-    zone: row.zoneName,
-    plant: row.plant,
-    moistureBefore: `${row.moistureBefore ?? 0}%`,
-    duration: `${row.duration ?? 0} menit`,
-    volume: `${row.waterVolume ?? 0} Liter`,
-    status: row.status,
-  }));
   // Filter state
   const [activeTab,    setActiveTab]    = React.useState('all');
   const [activeZoneSel, setActiveZoneSel] = React.useState('all');
@@ -75,9 +49,7 @@ export function GraphicsPage({ onSelectZone, onNavigate }) {
   }
 
   // Date range display
-  const dateRange = history.length
-    ? `${history[history.length - 1].date} – ${history[0].date}`
-    : 'Belum ada data';
+  const dateRange = '14 Sep 2025 – 20 Sep 2025';
 
   // Resolve chart active zone
   const chartActiveZone = appliedFilters.zone;
@@ -119,18 +91,7 @@ export function GraphicsPage({ onSelectZone, onNavigate }) {
             id="btn-export-data"
             className="primary-btn"
             style={{ width: 'auto', padding: '9px 16px', fontSize: 11, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}
-            onClick={() => {
-              const headers = ['Tanggal', 'Waktu', 'Zona', 'Tanaman', 'Kelembapan Sebelum', 'Kelembapan Sesudah', 'Durasi (menit)', 'Volume (Liter)', 'Metode', 'Status'];
-              const rows = history.map(row => [row.date, row.time, row.zoneName, row.plant, row.moistureBefore, row.moistureAfter, row.duration, row.waterVolume, row.method, row.status]);
-              const csv = [headers, ...rows].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
-              const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = 'grafik_irigasi.csv';
-              link.click();
-              URL.revokeObjectURL(url);
-              setExportNote(true); setTimeout(() => setExportNote(false), 2500);
-            }}
+            onClick={() => { setExportNote(true); setTimeout(() => setExportNote(false), 2500); }}
           >
             <Download size={14} strokeWidth={1.8} /> Export Data
           </button>
@@ -146,7 +107,7 @@ export function GraphicsPage({ onSelectZone, onNavigate }) {
       {/* ── Zone filter tabs ────────────────────────────────────────────────── */}
       <div className="graph-zone-tabs-wrap">
         <div className="graph-zone-tabs">
-          {zoneTabs.map(tab => (
+          {ZONE_TABS.map(tab => (
             <button
               key={tab.key}
               id={`tab-${tab.key}`}
@@ -158,7 +119,7 @@ export function GraphicsPage({ onSelectZone, onNavigate }) {
             </button>
           ))}
           <div className="zone-tab-divider" />
-          {zoneSelectOptions.slice(1).map(opt => (
+          {ZONE_SELECT_OPTIONS.slice(1).map(opt => (
             <button
               key={opt.value}
               id={`tab-zone-${opt.value}`}
@@ -172,7 +133,7 @@ export function GraphicsPage({ onSelectZone, onNavigate }) {
       </div>
 
       {/* ── KPI cards ───────────────────────────────────────────────────────── */}
-          <KpiCards data={kpiData} />
+      <KpiCards />
 
       {/* ── Main content grid ───────────────────────────────────────────────── */}
       <div className="graph-main-grid">
@@ -200,8 +161,8 @@ export function GraphicsPage({ onSelectZone, onNavigate }) {
             {/* Chart area */}
             {appliedFilters.dataType === 'moisture' && (
               <>
-                <MoistureLineChart activeZones={chartActiveZone} data={zones} />
-                <MoistureLegend activeZones={chartActiveZone} data={zones} />
+                <MoistureLineChart activeZones={chartActiveZone} />
+                <MoistureLegend activeZones={chartActiveZone} />
               </>
             )}
             {appliedFilters.dataType === 'temperature' && <TemperatureChart />}
@@ -254,20 +215,20 @@ export function GraphicsPage({ onSelectZone, onNavigate }) {
               </div>
               <span className="period-badge" style={{ whiteSpace: 'nowrap' }}>Kelembapan Rata-rata</span>
             </div>
-            <ZoneStatistics data={zones} onSelectZone={onSelectZone} />
+            <ZoneStatistics onSelectZone={onSelectZone} />
           </div>
 
           {/* Distribusi kondisi zona */}
           <div className="graph-card">
             <h2 className="graph-card-title" style={{ marginBottom: 12 }}>Distribusi Kondisi Zona</h2>
-            <ZoneDistributionChart data={distributionData} />
+            <ZoneDistributionChart />
           </div>
         </div>
       </div>
 
       {/* ── Riwayat tabel ───────────────────────────────────────────────────── */}
       <div style={{ marginTop: 20 }}>
-        <WateringHistoryTable data={wateringHistory} onViewAll={() => onNavigate && onNavigate('Riwayat')} />
+        <WateringHistoryTable onViewAll={() => onNavigate && onNavigate('Riwayat')} />
       </div>
 
     </section>

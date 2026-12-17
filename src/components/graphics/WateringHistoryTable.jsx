@@ -4,7 +4,7 @@ import { WATERING_HISTORY } from '../../data/graphData';
 /**
  * Tabel riwayat penyiraman 7 hari terakhir
  */
-export function WateringHistoryTable({ data = WATERING_HISTORY, onViewAll }) {
+export function WateringHistoryTable({ onViewAll }) {
   return (
     <div className="history-card">
       <div className="history-header">
@@ -30,7 +30,7 @@ export function WateringHistoryTable({ data = WATERING_HISTORY, onViewAll }) {
             </tr>
           </thead>
           <tbody>
-            {data.map((row, i) => (
+            {WATERING_HISTORY.map((row, i) => (
               <tr key={i} className="history-row">
                 <td className="history-datetime">{row.datetime}</td>
                 <td><strong style={{ fontSize: 11 }}>{row.zone}</strong></td>

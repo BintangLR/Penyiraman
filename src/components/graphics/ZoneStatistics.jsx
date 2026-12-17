@@ -10,10 +10,10 @@ const statusStyle = {
 /**
  * Panel statistik zona – list compact dengan thumbnail, progress bar, status badge
  */
-export function ZoneStatistics({ data = ZONES_SUMMARY, onSelectZone }) {
+export function ZoneStatistics({ onSelectZone }) {
   return (
     <div className="zone-stats-list">
-      {data.map(zone => {
+      {ZONES_SUMMARY.map(zone => {
         const st = statusStyle[zone.status] || statusStyle.Normal;
         return (
           <button

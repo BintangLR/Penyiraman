@@ -1,53 +1,27 @@
-# Irigasi Cerdas Lahan Toraja
+# Irigasi Cerdas Lahan Toraja — Frontend Dashboard
 
-Dashboard React + Vite dengan API Node.js dan database MySQL.
+Starter frontend React + Vite untuk halaman **Beranda/Dashboard** berdasarkan desain referensi pengguna.
 
-## Menjalankan MySQL lokal
+## Cakupan versi awal
+- Responsive desktop + mobile/PWA layout
+- Sidebar desktop dan bottom navigation mobile
+- Ringkasan 9 zona dan 27 sensor
+- Status zona Kering/Normal/Basah
+- Peta visual 9 zona (dummy)
+- Grafik kelembapan (dummy SVG)
+- Kontrol cepat penyiraman (dummy/local state)
+- Status ESP32/Firebase (dummy)
+- Data masih mock; belum terhubung Firebase/ESP32
 
-1. Install MySQL Server 8 atau jalankan MySQL melalui XAMPP/Docker.
-2. Pastikan service MySQL berjalan pada port `3306`.
-3. Salin `.env.example` menjadi `.env`, lalu isi `MYSQL_USER` dan `MYSQL_PASSWORD` sesuai konfigurasi MySQL.
-4. Jalankan `npm install`.
-5. Jalankan migrasi data awal dengan `npm run db:seed`.
-6. Jalankan `npm run dev`.
-7. Buka `http://localhost:5173`.
-
-API akan otomatis membuat database `irigasi_cerdas`, tabel relasional, dan data awal dari file data aplikasi saat pertama kali dijalankan. Schema manual tersedia di [server/schema.sql](./server/schema.sql).
-
-User dummy setelah `npm run db:reset`:
-
-```text
-Username: admin
-Password: admin123
+## Menjalankan
+```bash
+npm install
+npm run dev
 ```
 
-Login dan registrasi menggunakan API database; password user disimpan sebagai hash di tabel `users`.
-
-Perintah `npm run db:seed` memindahkan data yang sebelumnya berada di file `src/data/*.js` ke MySQL. Perintah ini aman dijalankan ulang karena hanya mengisi tabel yang masih kosong.
-
-## Simulasi data
-
-- Edit data melalui halaman Zona, Jadwal, Notifikasi, atau Pengaturan; perubahan disimpan ke MySQL.
-- Untuk mengubah data langsung, gunakan MySQL Workbench/phpMyAdmin pada database `irigasi_cerdas`.
-- Data utama tidak lagi disimpan sebagai array dalam satu kolom. Riwayat, zona, sensor, jadwal, notifikasi, foto zona, dan histori kelembapan memiliki tabel/kolom relasional masing-masing.
-- Untuk menghapus dan membuat ulang database beserta seluruh data awal, jalankan `npm run db:reset`.
-
-Perintah `npm run api` menjalankan API saja di port `3001`. Frontend menggunakan endpoint `/api` melalui proxy Vite.
-
-## Export dan restore SQL
-
-Snapshot database tersedia di [database/irigasi_cerdas_export.sql](./database/irigasi_cerdas_export.sql).
-Dump ini berisi struktur dan data aplikasi, tetapi tidak menyertakan baris tabel `users` agar hash password tidak ikut dipublikasikan. Saat API dijalankan, user admin akan dibuat otomatis jika tabel user masih kosong.
-
-Export ulang dari XAMPP:
-
-```powershell
-New-Item -ItemType Directory -Force database
-& 'C:\xampp\mysql\bin\mysqldump.exe' --host=127.0.0.1 --port=3306 --user=root --databases irigasi_cerdas --single-transaction --routines --events --triggers --ignore-table-data=irigasi_cerdas.users --result-file='database/irigasi_cerdas_export.sql'
-```
-
-Restore melalui phpMyAdmin atau terminal MySQL:
-
-```powershell
-& 'C:\xampp\mysql\bin\mysql.exe' --host=127.0.0.1 --port=3306 --user=root < database/irigasi_cerdas_export.sql
-```
+## Tahap berikutnya
+1. Pisahkan route Beranda/Zona/Grafik/Riwayat/Jadwal/Pengaturan.
+2. Sambungkan Firebase Realtime Database.
+3. Ganti mock data dengan data 9 zona dan 27 sensor.
+4. Tambahkan Firebase Auth untuk Admin/Operator.
+5. Tambahkan PWA manifest + service worker.

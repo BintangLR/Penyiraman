@@ -3,7 +3,7 @@ import React from 'react';
 /**
  * Modal form untuk mengedit data zona.
  * Jenis tanaman tidak di-hardcode — menggunakan daftar pilihan
- * yang dapat disimpan ke database melalui halaman detail zona.
+ * yang nantinya bisa diambil dari Firebase.
  */
 
 // Daftar tanaman yang tersedia — bisa diganti dari Firebase
@@ -37,11 +37,10 @@ export function EditZoneModal({ zone, onSave, onClose }) {
 
   async function handleSave() {
     setSaving(true);
-    try {
-      await onSave({ ...zone, ...form });
-    } finally {
-      setSaving(false);
-    }
+    // Simulasi async save — nanti bisa diganti Firebase
+    await new Promise(r => setTimeout(r, 600));
+    onSave({ ...zone, ...form });
+    setSaving(false);
   }
 
   // Trap focus di modal, close saat tekan Esc

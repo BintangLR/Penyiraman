@@ -4,15 +4,15 @@ import { DISTRIBUTION_DATA } from '../../data/graphData';
 /**
  * Donut chart distribusi kondisi zona (SVG murni)
  */
-export function ZoneDistributionChart({ data = DISTRIBUTION_DATA }) {
+export function ZoneDistributionChart() {
   const [hovered, setHovered] = React.useState(null);
-  const total = data.reduce((a, d) => a + d.count, 0);
+  const total = DISTRIBUTION_DATA.reduce((a, d) => a + d.count, 0);
   const R = 60, r = 36; // outer & inner radius
   const cx = 90, cy = 80;
 
   // Build arcs
   let cumulative = 0;
-  const slices = data.map(d => {
+  const slices = DISTRIBUTION_DATA.map(d => {
     const startAngle = cumulative * 2 * Math.PI - Math.PI / 2;
     cumulative += d.pct / 100;
     const endAngle = cumulative * 2 * Math.PI - Math.PI / 2;

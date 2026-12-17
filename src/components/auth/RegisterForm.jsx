@@ -36,9 +36,8 @@ export function RegisterForm() {
     if (Object.keys(e).length) { setErrors(e); return; }
     setErrors({});
     setLoading(true);
-    const result = await register(form.username.trim(), form.email.trim(), form.password);
-    setLoading(false);
-    if (!result?.ok) setErrors({ username: result?.error || 'Registrasi gagal.' });
+    await new Promise(r => setTimeout(r, 400));
+    register(form.username.trim(), form.email.trim(), form.password);
   }
 
   return (

@@ -1,21 +1,12 @@
 import React from 'react';
 import { TrendingUp, TrendingDown } from 'lucide-react';
+import { HISTORY_SUMMARY } from '../../data/historyData';
 
 /** 4 summary card ringkasan riwayat */
-export function HistorySummary({ history = [] }) {
-  const completed = history.filter(row => row.status === 'Selesai');
-  const totalWater = history.reduce((sum, row) => sum + Number(row.waterVolume || 0), 0);
-  const totalDuration = history.reduce((sum, row) => sum + Number(row.duration || 0), 0);
-  const days = new Set(history.map(row => row.date).filter(Boolean)).size || 1;
-  const summary = [
-    { id: 'total', icon: '💧', value: `${history.length} kali`, label: 'Total Penyiraman', change: `${completed.length} selesai`, up: true, sub: 'Dari database' },
-    { id: 'water', icon: '🪣', value: `${totalWater.toLocaleString('id-ID')} Liter`, label: 'Total Air Digunakan', change: 'Aktual', up: true, sub: 'Dari database' },
-    { id: 'duration', icon: '⏱', value: `${totalDuration.toLocaleString('id-ID')} menit`, label: 'Total Durasi', change: 'Aktual', up: true, sub: 'Dari database' },
-    { id: 'avg', icon: '📅', value: `${(history.length / days).toFixed(1)} kali`, label: 'Rata-rata per Hari', change: `${days} hari`, up: true, sub: 'Periode data' },
-  ];
+export function HistorySummary() {
   return (
     <div className="hist-summary-grid">
-      {summary.map(item => (
+      {HISTORY_SUMMARY.map(item => (
         <div key={item.id} className="hist-summary-card">
           <div className="hist-summary-icon">{item.icon}</div>
           <div className="hist-summary-body">

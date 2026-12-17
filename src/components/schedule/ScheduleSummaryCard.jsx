@@ -5,14 +5,14 @@ import { CheckCircle2, PauseCircle, Clock, Droplets } from 'lucide-react';
 export function ScheduleSummaryCard({ schedules }) {
   const active   = schedules.filter(s => s.active).length;
   const inactive = schedules.filter(s => !s.active).length;
-  const totalDur = schedules.filter(s => s.active).reduce((a, s) => a + Number(s.duration || 0), 0);
-  const totalWtr = schedules.filter(s => s.active).reduce((a, s) => a + Number(s.estimatedWater || 0), 0);
+  const totalDur = schedules.filter(s => s.active).reduce((a, s) => a + s.duration, 0);
+  const totalWtr = schedules.filter(s => s.active).reduce((a, s) => a + s.estimatedWater, 0);
 
   const rows = [
     { icon: CheckCircle2, label: 'Jadwal Aktif',          value: `${active} zona`,    color: '#10a67a', bg: '#e7f7ee' },
     { icon: PauseCircle,  label: 'Jadwal Nonaktif',       value: `${inactive} zona`,  color: '#779185', bg: '#f4f8f5' },
     { icon: Clock,        label: 'Total Durasi',          value: `${totalDur} menit`, color: '#f59e0b', bg: '#fff4e5' },
-    { icon: Droplets,     label: 'Estimasi Air per Hari', value: `${totalWtr.toLocaleString('id-ID')} Liter`, color: '#2878d6', bg: '#edf4ff' },
+    { icon: Droplets,     label: 'Estimasi Air per Hari', value: `${totalWtr} Liter`, color: '#2878d6', bg: '#edf4ff' },
   ];
 
   return (

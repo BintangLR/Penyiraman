@@ -1,5 +1,4 @@
 import React from 'react';
-import { api } from '../services/api';
 
 // ─── Helper ───────────────────────────────────────────────────────
 export function getInitials(name = '') {
@@ -12,13 +11,26 @@ export function getInitials(name = '') {
 // ─── Constants ────────────────────────────────────────────────────
 const STORAGE_KEY = 'ics_current_user';
 
+const DUMMY_ADMIN = {
+  username: 'admin',
+  password: 'admin123',
+  name: 'Michael Sonda',
+  role: 'Administrator',
+  email: 'admin@irigasicerdas.id',
+};
+
 const AuthContext = React.createContext(null);
 
 // ─── Provider ─────────────────────────────────────────────────────
 export function AuthProvider({ children }) {
 
-  /** Aplikasi selalu dimulai dari login; kredensial diverifikasi oleh API MySQL. */
-  const [currentUser, setCurrentUser] = React.useState(null);
+  /** Restore session dari localStorage agar refresh tidak logout */
+  const [currentUser, setCurrentUser] = React.useState(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  });
 
   /** isAuthenticated = turunan dari currentUser, bukan state terpisah */
   const isAuthenticated = Boolean(currentUser);
@@ -36,32 +48,37 @@ export function AuthProvider({ children }) {
   }, [currentUser]);
 
   // ── login ────────────────────────────────────────────────────────
-  async function login(username, password) {
-    try {
-      const result = await api.post('/auth/login', { username, password });
-      setCurrentUser(result.user);
+  function login(username, password) {
+    if (username === DUMMY_ADMIN.username && password === DUMMY_ADMIN.password) {
+      setCurrentUser({
+        username: DUMMY_ADMIN.username,
+        name: DUMMY_ADMIN.name,
+        role: DUMMY_ADMIN.role,
+        email: DUMMY_ADMIN.email,
+      });
       return { ok: true };
-    } catch (error) {
-      return { ok: false, error: error.message.includes('401') ? 'Username atau password salah.' : 'Server database tidak dapat dihubungi.' };
     }
+    return { ok: false, error: 'Username atau password salah.' };
   }
 
   // ── register ─────────────────────────────────────────────────────
-  async function register(username, email, password) {
+  function register(username, email, password) {
     const formattedName = username
       .split(/[\s_\-]+/)
       .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
       .join(' ');
 
-    try {
-      const result = await api.post('/auth/register', { username, email: email || `${username}@irigasicerdas.id`, password });
-      setCurrentUser(result.user);
-      setAuthView('loading');
-      setTimeout(() => setAuthView('success'), 1800);
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error: error.message.includes('409') ? 'Username atau email sudah digunakan.' : 'Server database tidak dapat dihubungi.' };
-    }
+    const user = {
+      username,
+      name: formattedName,
+      role: 'Operator',
+      email: email || `${username}@irigasicerdas.id`,
+    };
+    // Store user now so session is ready when SuccessScreen → enterApp
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+    setCurrentUser(user);
+    setAuthView('loading');
+    setTimeout(() => setAuthView('success'), 1800);
   }
 
   // ── enterApp — called by SuccessScreen ───────────────────────────

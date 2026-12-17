@@ -18,9 +18,7 @@ export function ScheduleCard({ schedule, onToggle, onEdit, onDelete }) {
     return () => document.removeEventListener('mousedown', handler);
   }, [menuOpen]);
 
-  // Tampilkan hari sesuai urutan Sen–Min agar tidak berubah-ubah saat data diedit.
-  const selectedDays = ALL_DAYS.filter(day => schedule.days.includes(day));
-  const freq = selectedDays.length === 7 ? 'Setiap hari' : selectedDays.join(', ');
+  const freq = schedule.days.length === 7 ? 'Setiap hari' : schedule.days.join(', ');
 
   return (
     <div className={`sched-card ${schedule.active ? '' : 'sched-card-inactive'}`}>
@@ -60,7 +58,7 @@ export function ScheduleCard({ schedule, onToggle, onEdit, onDelete }) {
         {ALL_DAYS.map(d => (
           <span
             key={d}
-            className={selectedDays.includes(d) ? 'sched-day-chip active' : 'sched-day-chip'}
+            className={schedule.days.includes(d) ? 'sched-day-chip active' : 'sched-day-chip'}
           >
             {d}
           </span>

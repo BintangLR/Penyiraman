@@ -1,69 +1,41 @@
 import React from 'react';
-import { useApi, api } from '../services/api';
+import { ZONES_CONFIG } from '../data/zonesData';
 import { ZoneStatusBadge, MoistureBar, DeviceBadge } from '../components/ZoneStatusBadge';
 import { SensorCard } from '../components/SensorCard';
 import { WateringRecommendation } from '../components/WateringRecommendation';
 import { PlantInformation } from '../components/PlantInformation';
 import { MoistureChart } from '../components/MoistureChart';
 import { EditZoneModal } from '../components/EditZoneModal';
-import { ArrowLeft, Pencil, Droplets, Thermometer, Clock, Sprout } from 'lucide-react';
+import { ArrowLeft, Pencil, Droplets, Thermometer, Clock, CalendarDays, Sprout } from 'lucide-react';
 
 /**
  * Halaman detail untuk satu zona.
  * Menampilkan: info zona, sensor, rekomendasi, kontrol, grafik, edit modal.
  */
-export function ZoneDetailPage({ zoneId, onBack, onZoneUpdate, onNavigate }) {
-  // Data zona dibaca dari API MySQL melalui useApi.
-  const { data: zone, setData: setZone, loading, error } = useApi(`/zone/${zoneId}`, null);
+export function ZoneDetailPage({ zoneId, onBack, onZoneUpdate }) {
+  // Ambil data zona — nantinya bisa diganti dengan useEffect + Firebase fetch
+  const [zone, setZone] = React.useState(() =>
+    ZONES_CONFIG.find(z => z.id === zoneId) || ZONES_CONFIG[0]
+  );
   const [irrigating, setIrrigating] = React.useState(false);
-  const [wateringRunId, setWateringRunId] = React.useState(null);
-  const [wateringSaving, setWateringSaving] = React.useState(false);
   const [showEdit, setShowEdit] = React.useState(false);
-  // Data zona datang secara asynchronous. Jangan membaca zone.image sebelum API selesai.
-  const [activeImg, setActiveImg] = React.useState('');
+  const [activeImg, setActiveImg] = React.useState(zone.image);
   const [imgError, setImgError] = React.useState(false);
+  const [scheduleNote, setScheduleNote] = React.useState(false);
 
   // Sinkronkan jika zoneId berubah
   React.useEffect(() => {
-    if (zone) { setActiveImg(zone.image); setImgError(false); }
-  }, [zoneId, zone]);
+    const found = ZONES_CONFIG.find(z => z.id === zoneId);
+    if (found) { setZone(found); setActiveImg(found.image); setImgError(false); }
+  }, [zoneId]);
 
   function handleSave(updated) {
-    return api.put(`/zone/${zoneId}`, updated).then(saved => {
-      setZone(saved);
-      setShowEdit(false);
-      if (onZoneUpdate) onZoneUpdate(saved);
-      return saved;
-    });
+    setZone(updated);
+    setShowEdit(false);
+    if (onZoneUpdate) onZoneUpdate(updated);
   }
-
-  async function handleWaterToggle() {
-    setWateringSaving(true);
-    try {
-      if (!irrigating) {
-        const result = await api.post('/irrigation/start', { zoneId });
-        setWateringRunId(result.id);
-        setIrrigating(true);
-      } else if (wateringRunId) {
-        await api.put(`/irrigation/${wateringRunId}/stop`, {});
-        setWateringRunId(null);
-        setIrrigating(false);
-      }
-    } catch (err) {
-      window.alert(err.message || 'Kontrol penyiraman gagal disimpan.');
-    } finally {
-      setWateringSaving(false);
-    }
-  }
-
-  if (loading) return <section className="content"><div className="empty-state">Memuat detail zona dari database...</div></section>;
-  if (error || !zone) return <section className="content"><div className="empty-state">Data zona tidak ditemukan: {error}</div></section>;
 
   const allImages = [zone.image, ...(zone.additionalImages || [])].filter(Boolean);
-  const sensors = Array.isArray(zone.sensors) ? zone.sensors : [];
-  const moistureHistory = Array.isArray(zone.moistureHistory) && zone.moistureHistory.length > 1
-    ? zone.moistureHistory
-    : [Number(zone.moisture) || 0, Number(zone.moisture) || 0];
 
   return (
     <section className="content">
@@ -179,7 +151,7 @@ export function ZoneDetailPage({ zoneId, onBack, onZoneUpdate, onNavigate }) {
 
           {/* Grafik */}
           <MoistureChart
-            history={moistureHistory}
+            history={zone.moistureHistory}
             zoneName={zone.name}
             status={zone.status}
           />
@@ -196,18 +168,18 @@ export function ZoneDetailPage({ zoneId, onBack, onZoneUpdate, onNavigate }) {
                   Data Sensor
                 </h3>
                 <p style={{ margin: '3px 0 0', fontSize: 10, color: '#779185' }}>
-                  {sensors.length} sensor tanah aktif
+                  {zone.sensors.length} sensor tanah aktif
                 </p>
               </div>
               <span style={{
                 fontSize: 9, fontWeight: 700, color: '#11855f',
                 background: '#e7f7ee', padding: '3px 9px', borderRadius: 999,
               }}>
-                {sensors.filter(s => s.status === 'Normal').length}/{sensors.length} Normal
+                {zone.sensors.filter(s => s.status === 'Normal').length}/{zone.sensors.length} Normal
               </span>
             </div>
             <div className="sensor-grid">
-              {sensors.map(sensor => (
+              {zone.sensors.map(sensor => (
                 <SensorCard key={sensor.id} sensor={sensor} />
               ))}
             </div>
@@ -218,10 +190,20 @@ export function ZoneDetailPage({ zoneId, onBack, onZoneUpdate, onNavigate }) {
             zone={zone}
             irrigating={irrigating}
             setIrrigating={setIrrigating}
-            onWater={handleWaterToggle}
-            saving={wateringSaving}
-            onSchedule={() => onNavigate && onNavigate('Jadwal')}
+            onSchedule={() => setScheduleNote(true)}
           />
+
+          {scheduleNote && (
+            <div className="schedule-note">
+              <CalendarDays size={14} strokeWidth={1.8} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>
+                Fitur jadwal akan segera tersedia. Saat ini gunakan kontrol manual.
+                <button onClick={() => setScheduleNote(false)} style={{ marginLeft: 8, fontWeight: 700, color: '#779185', background: 'none', border: 'none', cursor: 'pointer', fontSize: 10 }}>
+                  Tutup
+                </button>
+              </span>
+            </div>
+          )}
 
           {/* Informasi tanaman */}
           <PlantInformation zone={zone} onEdit={() => setShowEdit(true)} />
@@ -232,9 +214,16 @@ export function ZoneDetailPage({ zoneId, onBack, onZoneUpdate, onNavigate }) {
               Zona Lainnya
             </h3>
             <div style={{ display: 'grid', gap: 6 }}>
-              <button className="text-button" onClick={onBack} style={{ fontSize: 10, textAlign: 'left', paddingTop: 4 }}>
-                Kembali ke daftar zona →
-              </button>
+              {ZONES_CONFIG.filter(z => z.id !== zone.id).slice(0, 5).map(z => (
+                <ZoneQuickLink key={z.id} zone={z} onClick={() => {
+                  setZone(z); setActiveImg(z.image); setImgError(false); setIrrigating(false);
+                }} />
+              ))}
+              {ZONES_CONFIG.length > 6 && (
+                <button className="text-button" onClick={onBack} style={{ fontSize: 10, textAlign: 'left', paddingTop: 4 }}>
+                  Lihat semua zona →
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -1,8 +1,8 @@
 import React from 'react';
-import { useApi, api } from '../services/api';
+import { ZONES_CONFIG, getStatusColor } from '../data/zonesData';
 import { ZoneCard } from '../components/ZoneCard';
 import { ZoneStatusBadge } from '../components/ZoneStatusBadge';
-import { Search, LayoutGrid, List, Plus, SearchX, X } from 'lucide-react';
+import { Search, LayoutGrid, List, Plus, SearchX } from 'lucide-react';
 
 const FILTER_OPTIONS = [
   { label: 'Semua Zona', key: 'all' },
@@ -16,16 +16,12 @@ const FILTER_OPTIONS = [
  * Fitur: search, filter status, toggle grid/table, klik card → detail.
  */
 export function ZonePage({ onSelectZone }) {
-  const { data: zones = [], setData: setZones, loading, error } = useApi('/zones', []);
   const [search,       setSearch]       = React.useState('');
   const [activeFilter, setActiveFilter] = React.useState('all');
   const [viewMode,     setViewMode]     = React.useState('grid');
-  const [addOpen, setAddOpen] = React.useState(false);
-  const [newZone, setNewZone] = React.useState({ name: '', plant: '', area: '30 m²' });
-  const [saving, setSaving] = React.useState(false);
 
   const filtered = React.useMemo(() => {
-    return zones.filter(z => {
+    return ZONES_CONFIG.filter(z => {
       const matchFilter = activeFilter === 'all' || z.status === activeFilter;
       const q = search.toLowerCase();
       const matchSearch = !q ||
@@ -34,29 +30,14 @@ export function ZonePage({ onSelectZone }) {
         z.status.toLowerCase().includes(q);
       return matchFilter && matchSearch;
     });
-  }, [zones, search, activeFilter]);
+  }, [search, activeFilter]);
 
   const counts = React.useMemo(() => ({
-    all:    zones.length,
-    Kering: zones.filter(z => z.status === 'Kering').length,
-    Normal: zones.filter(z => z.status === 'Normal').length,
-    Basah:  zones.filter(z => z.status === 'Basah').length,
-  }), [zones]);
-
-  async function handleAddZone(event) {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      const created = await api.post('/zones', newZone);
-      setZones(prev => [...prev, created].sort((a, b) => a.id - b.id));
-      setAddOpen(false);
-      setNewZone({ name: '', plant: '', area: '30 m²' });
-    } catch (err) {
-      window.alert(err.message || 'Zona gagal ditambahkan.');
-    } finally {
-      setSaving(false);
-    }
-  }
+    all:    ZONES_CONFIG.length,
+    Kering: ZONES_CONFIG.filter(z => z.status === 'Kering').length,
+    Normal: ZONES_CONFIG.filter(z => z.status === 'Normal').length,
+    Basah:  ZONES_CONFIG.filter(z => z.status === 'Basah').length,
+  }), []);
 
   return (
     <section className="content">
@@ -68,9 +49,6 @@ export function ZonePage({ onSelectZone }) {
           <p>Kelola dan pantau kondisi kelembapan tanah di setiap zona secara real-time.</p>
         </div>
       </div>
-
-      {loading && <div className="empty-state">Memuat data zona dari database...</div>}
-      {error && <div className="empty-state">Database belum terhubung: {error}</div>}
 
       {/* Toolbar */}
       <div className="zone-toolbar">
@@ -85,7 +63,7 @@ export function ZonePage({ onSelectZone }) {
         </div>
 
         <div className="zone-toolbar-right">
-          <button id="btn-tambah-zona" className="primary-btn" style={{ width: 'auto', padding: '0 16px' }} onClick={() => setAddOpen(true)}>
+          <button id="btn-tambah-zona" className="primary-btn" style={{ width: 'auto', padding: '0 16px' }}>
             <Plus size={15} strokeWidth={2.2} />
             Tambah Zona
           </button>
@@ -129,7 +107,7 @@ export function ZonePage({ onSelectZone }) {
 
       {/* Result count */}
       <div className="zone-result-meta">
-        Menampilkan <strong>{filtered.length}</strong> dari {zones.length} zona
+        Menampilkan <strong>{filtered.length}</strong> dari {ZONES_CONFIG.length} zona
         {search && <> · hasil pencarian "<em>{search}</em>"</>}
       </div>
 
@@ -207,39 +185,6 @@ export function ZonePage({ onSelectZone }) {
           </table>
         </div>
       )}
-
-      {addOpen && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setAddOpen(false)}>
-          <form className="modal-box" onSubmit={handleAddZone}>
-            <div className="modal-header">
-              <div>
-                <h2 style={{ margin: 0, fontSize: 15 }}>Tambah Zona</h2>
-                <p style={{ margin: '3px 0 0', fontSize: 11, color: '#779185' }}>Data akan disimpan ke database MySQL.</p>
-              </div>
-              <button type="button" className="modal-close-btn" onClick={() => setAddOpen(false)} aria-label="Tutup"><X size={16} /></button>
-            </div>
-            <div className="modal-body">
-              <FormField label="Nama Zona">
-                <input required value={newZone.name} onChange={e => setNewZone(prev => ({ ...prev, name: e.target.value }))} placeholder="Contoh: Zona 10" />
-              </FormField>
-              <FormField label="Jenis Tanaman">
-                <input required value={newZone.plant} onChange={e => setNewZone(prev => ({ ...prev, plant: e.target.value }))} placeholder="Contoh: Kopi" />
-              </FormField>
-              <FormField label="Luas Area">
-                <input value={newZone.area} onChange={e => setNewZone(prev => ({ ...prev, area: e.target.value }))} />
-              </FormField>
-            </div>
-            <div className="modal-footer">
-              <button type="button" className="secondary-btn" onClick={() => setAddOpen(false)}>Batal</button>
-              <button type="submit" className="primary-btn" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan Zona'}</button>
-            </div>
-          </form>
-        </div>
-      )}
     </section>
   );
-}
-
-function FormField({ label, children }) {
-  return <div className="form-field"><label className="form-label">{label}</label>{children}</div>;
 }

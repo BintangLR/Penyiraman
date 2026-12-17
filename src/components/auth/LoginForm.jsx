@@ -46,7 +46,8 @@ export function LoginForm() {
     if (Object.keys(e).length) { setErrors(e); return; }
     setErrors({}); setApiError('');
     setLoading(true);
-    const result = await login(username.trim(), password);
+    await new Promise(r => setTimeout(r, 900));
+    const result = login(username.trim(), password);
     setLoading(false);
     if (!result.ok) setApiError(result.error);
   }

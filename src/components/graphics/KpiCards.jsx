@@ -5,10 +5,10 @@ import { TrendingUp, TrendingDown } from 'lucide-react';
 /**
  * 4 KPI card: Kelembapan, Penyiraman, Air, Durasi
  */
-export function KpiCards({ data = KPI_DATA }) {
+export function KpiCards() {
   return (
     <div className="kpi-grid">
-      {data.map(kpi => (
+      {KPI_DATA.map(kpi => (
         <KpiCard key={kpi.id} kpi={kpi} />
       ))}
     </div>

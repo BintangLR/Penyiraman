@@ -25,6 +25,14 @@ const pool = mysql.createPool({
   enableKeepAlive: true
 });
 
+async function addColumnIfMissing(sql) {
+  try {
+    await pool.query(sql);
+  } catch (error) {
+    if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+  }
+}
+
 async function ensureSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS sensor_readings (
@@ -45,7 +53,9 @@ async function ensureSchema() {
       device_id VARCHAR(64) NOT NULL,
       lahan_id TINYINT UNSIGNED NOT NULL,
       sensor_no TINYINT UNSIGNED NOT NULL,
-      soil_moisture DECIMAL(5,2) NOT NULL,
+      soil_moisture_raw SMALLINT UNSIGNED NULL,
+      soil_moisture_percent DECIMAL(5,2) NULL,
+      soil_moisture DECIMAL(5,2) NULL,
       recorded_at DATETIME NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       UNIQUE KEY uq_soil_reading (device_id, lahan_id, sensor_no, recorded_at),
@@ -53,6 +63,14 @@ async function ensureSchema() {
       INDEX idx_device_time (device_id, recorded_at)
     )
   `);
+
+  // Migrate an existing soil_readings table without deleting its data.
+  await addColumnIfMissing(
+    'ALTER TABLE soil_readings ADD COLUMN soil_moisture_raw SMALLINT UNSIGNED NULL AFTER sensor_no'
+  );
+  await addColumnIfMissing(
+    'ALTER TABLE soil_readings ADD COLUMN soil_moisture_percent DECIMAL(5,2) NULL AFTER soil_moisture_raw'
+  );
 }
 
 function validNumber(value, min, max) {
@@ -87,9 +105,8 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// Batch endpoint for one of the three ESP32 devices.
-// A request can contain up to 9 readings. The complete system supports 27 sensors:
-// 9 lahan x 3 sensor_no, distributed across 3 ESP32 devices.
+// One request can contain up to 9 readings from one ESP32.
+// The complete system supports 27 sensors: 9 fields x 3 sensors.
 app.post('/api/soil-readings', async (req, res) => {
   if (!checkApiKey(req, res)) return;
 
@@ -111,21 +128,23 @@ app.post('/api/soil-readings', async (req, res) => {
   for (const reading of readings) {
     const lahanId = Number(reading?.lahan_id);
     const sensorNo = Number(reading?.sensor_no);
-    const moisture = validNumber(reading?.soil_moisture, 0, 100);
+    const raw = validNumber(reading?.soil_moisture_raw, 0, 4095);
+    const percent = validNumber(reading?.soil_moisture_percent, 0, 100);
     const timestamp = parseTimestamp(reading?.recorded_at || batchTimestamp);
     const key = `${lahanId}:${sensorNo}`;
 
     if (!Number.isInteger(lahanId) || lahanId < 1 || lahanId > 9 ||
         !Number.isInteger(sensorNo) || sensorNo < 1 || sensorNo > 3 ||
-        moisture === null || !timestamp || keys.has(key)) {
+        raw === null || !Number.isInteger(raw) || percent === null ||
+        !timestamp || keys.has(key)) {
       return res.status(400).json({
         ok: false,
-        error: 'Each reading needs unique lahan_id 1-9, sensor_no 1-3, soil_moisture 0-100, and a valid time'
+        error: 'Each reading needs unique lahan_id 1-9, sensor_no 1-3, soil_moisture_raw 0-4095, soil_moisture_percent 0-100, and a valid time'
       });
     }
 
     keys.add(key);
-    rows.push([device_id, lahanId, sensorNo, moisture, timestamp]);
+    rows.push([device_id, lahanId, sensorNo, raw, percent, percent, timestamp]);
   }
 
   const connection = await pool.getConnection();
@@ -133,7 +152,7 @@ app.post('/api/soil-readings', async (req, res) => {
     await connection.beginTransaction();
     await connection.query(
       `INSERT INTO soil_readings
-       (device_id, lahan_id, sensor_no, soil_moisture, recorded_at)
+       (device_id, lahan_id, sensor_no, soil_moisture_raw, soil_moisture_percent, soil_moisture, recorded_at)
        VALUES ?`,
       [rows]
     );
